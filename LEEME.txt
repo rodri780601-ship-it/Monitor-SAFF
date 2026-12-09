@@ -8,6 +8,8 @@ Qué muestra
 - Una lámina de Panorama nacional y una por región (de norte a sur), que rotan solas.
 - Cada lámina trae una síntesis automática de la evolución y gráficos de: cartera y estado de plazo,
   etapa pendiente, marco legal, oficinas y dotación/carga por analista.
+- Pestañas arriba de la lámina: General, Marco legal (Ley 20.283 / DL 701) y Tipo de solicitud
+  (planes / avisos). Cada una con panorama nacional y lámina por región (teclas 1, 2, 3).
 - Pase el mouse sobre cualquier gráfico para ver el detalle (el carrusel se pausa mientras tanto).
 
 Agregar nuevos informes
@@ -20,6 +22,6 @@ Agregar nuevos informes
 Archivos
 - index.html        página
 - css/styles.css    estilos
-- js/app.js         carrusel, gráficos y síntesis
+- js/app.js         carrusel, pestañas (general, marco legal, tipo de solicitud), gráficos y síntesis
 - js/parser.js      lectura de los informes PDF
 - js/data.js        datos base (96 informes, cortes 25-jun a 09-dic-2026)

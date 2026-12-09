@@ -62,7 +62,10 @@
     </div>
   </aside>
 
-  <main id="stage" aria-live="polite"></main>
+  <main class="main">
+    <nav class="tabs" id="viewTabs" role="tablist" aria-label="Tipo de análisis"></nav>
+    <div id="stage" aria-live="polite"></div>
+  </main>
 </div>
 
 <div class="tooltip" id="tooltip" hidden></div>
@@ -102,7 +105,8 @@
       <li><b>Semáforo regional</b> (último corte): <span class="pill bad">Crítico</span> 5 o más atrasadas, 3% o más de la cartera atrasada, o 12% o más atrasada o en alerta. <span class="pill warn">Atención</span> alguna atrasada, 3% o más en alerta, más de 20% sin analista, o la cartera creció más de 25% desde el corte anterior. <span class="pill ok">Estable</span> el resto. <span class="pill" style="background:var(--none);color:#2a332d">Sin cartera</span> 0–2 solicitudes en todos los cortes.</li>
       <li><b>Carga por analista:</b> solicitudes en evaluación divididas por los analistas técnicos con casos asignados.</li>
       <li>El corte del 25-jun-2026 proviene de una versión anterior del informe; las bajas bruscas entre ese corte y el siguiente pueden deberse en parte al cambio de metodología.</li>
-      <li>Atajos: <kbd>←</kbd> <kbd>→</kbd> cambiar lámina · <kbd>Espacio</kbd> pausar · <kbd>F</kbd> pantalla completa · clic en una región de la barra izquierda para ir a ella.</li>
+      <li><b>Pestañas de análisis:</b> <i>General</i> (plazos, etapas, oficinas y dotación), <i>Marco legal</i> (Ley 20.283 frente a DL 701, incluida la falta de analista en cada uno) y <i>Tipo de solicitud</i> (planes frente a avisos). Cada pestaña tiene su panorama nacional y una lámina por región; el carrusel recorre las regiones dentro de la pestaña activa.</li>
+      <li>Atajos: <kbd>←</kbd> <kbd>→</kbd> cambiar lámina · <kbd>Espacio</kbd> pausar · <kbd>F</kbd> pantalla completa · <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> cambiar pestaña · clic en una región de la barra izquierda para ir a ella.</li>
     </ul>
   </div>
 </div>

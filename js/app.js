@@ -53,7 +53,7 @@
   }
 
   /* ---------------- datos ---------------- */
-  let opts = { skipEmpty: true, speed: 20 };
+  let opts = { skipEmpty: true, speed: 20, view: 'gen' };
   try { Object.assign(opts, JSON.parse(localStorage.getItem(OPT_KEY) || '{}')); } catch (e) { /* sin almacenamiento */ }
   const saveOpts = () => { try { localStorage.setItem(OPT_KEY, JSON.stringify(opts)); } catch (e) { /* */ } };
 
@@ -80,7 +80,7 @@
     }
     const regions = [...byRegion.entries()].map(([region, s]) => ({ region, orden: s[0].orden, series: s.sort((a, b) => (a.fecha < b.fecha ? -1 : 1)) }))
       .sort((a, b) => a.orden - b.orden);
-    const keys = ['en_evaluacion', 'atrasadas', 'criticas', 'por_vencer', 'al_dia', 'sin_asignar', 'falta_tecnico', 'falta_legal', 'faltan_ambos', 'falta_cerrar', 'ley_20283', 'dl_701', 'otras_no_analizadas', 'analistas', 'abogados'];
+    const keys = ['en_evaluacion', 'atrasadas', 'criticas', 'por_vencer', 'al_dia', 'sin_asignar', 'falta_tecnico', 'falta_legal', 'faltan_ambos', 'falta_cerrar', 'ley_20283', 'dl_701', 'otras_no_analizadas', 'analistas', 'abogados', 'planes', 'avisos', 'sin_analista_ley', 'sin_analista_dl'];
     const national = cuts.map((f) => {
       const o = { fecha: f, region: 'Chile', regiones: 0 };
       for (const k of keys) o[k] = 0;
@@ -466,7 +466,7 @@
     const d = p == null || v == null ? null : v - p;
     const div = h('div', 'kpi');
     const better = opt.higherIsBetter ? -1 : 1;
-    const cls = d == null || Math.abs(d) < 1e-9 ? 'flat' : d * better > 0 ? 'up' : 'down';
+    const cls = d == null || Math.abs(d) < 1e-9 || opt.neutral ? 'flat' : d * better > 0 ? 'up' : 'down';
     const dTxt = d == null ? 'sin corte anterior' : `<b class="${cls}">${d > 0 ? '▲ +' : d < 0 ? '▼ −' : '= '}${d ? (opt.dec ? fmt1(Math.abs(d)) : fmt(Math.abs(d))) : ''}</b> vs corte anterior`;
     div.innerHTML = `<div class="lbl"><i style="--c:${color}"></i>${esc(label)}</div>
       <div class="val">${opt.dec ? fmt1(v) : fmt(v)}${opt.unit ? `<small>${esc(opt.unit)}</small>` : ''}</div>
@@ -586,6 +586,290 @@
     stage.replaceChildren(slide);
   }
 
+  /* ---------------- análisis por dimensión (marco legal / tipo de solicitud) ---------------- */
+  const VIEWS = [
+    { id: 'gen', label: 'General' },
+    { id: 'ley', label: 'Marco legal' },
+    { id: 'tipo', label: 'Tipo de solicitud' }
+  ];
+  const DIMS = {
+    ley: {
+      id: 'ley', title: 'Marco legal', lower: 'marco legal', shareLabel: '% DL 701', rgb: '161,120,92',
+      layers: [
+        { k: 'ley_20283', label: 'Ley 20.283', short: 'Ley 20.283', noun: 'a la Ley 20.283', c: 'var(--l-ley)' },
+        { k: 'dl_701', label: 'DL 701', short: 'DL 701', noun: 'al DL 701', c: 'var(--l-dl)' }
+      ],
+      unassigned: [
+        { k: 'sin_analista_ley', of: 'ley_20283', label: 'Ley 20.283', c: 'var(--l-ley)' },
+        { k: 'sin_analista_dl', of: 'dl_701', label: 'DL 701', c: 'var(--l-dl)' }
+      ]
+    },
+    tipo: {
+      id: 'tipo', title: 'Tipo de solicitud', lower: 'tipo de solicitud', shareLabel: '% avisos', rgb: '224,122,95',
+      layers: [
+        { k: 'planes', label: 'Planes', short: 'Planes', noun: 'a planes', c: 'var(--t-plan)' },
+        { k: 'avisos', label: 'Avisos', short: 'Avisos', noun: 'a avisos', c: 'var(--t-av)' }
+      ]
+    }
+  };
+  const dimTot = (r, dim) => dim.layers.reduce((a, L) => a + (r[L.k] || 0), 0);
+  const dimShare = (r, dim) => { const t = dimTot(r, dim); return t ? (100 * (r[dim.layers[1].k] || 0)) / t : null; };
+
+  function synthDim(s, dim, nat) {
+    const [A, B] = dim.layers;
+    const last = s[s.length - 1], prev = s[s.length - 2], first = s[0];
+    const out = [];
+    const T = dimTot(last, dim);
+    if (!T) { out.push(`Sin solicitudes en evaluación clasificadas por ${dim.lower} en el corte del ${labLong(last.fecha)}.`); return out; }
+    const a = last[A.k] || 0, b = last[B.k] || 0;
+    // 1. Composición y su cambio
+    let s1;
+    if (!b) s1 = `Toda la cartera en evaluación (${fmt(T)}) corresponde <b>${A.noun}</b>; no hay ${B.short} en evaluación`;
+    else if (!a) s1 = `Toda la cartera en evaluación (${fmt(T)}) corresponde <b>${B.noun}</b>`;
+    else s1 = `<b>${fmt(a)}</b> solicitudes (${pct(a, T)}%) corresponden ${A.noun} y <b>${fmt(b)}</b> (${pct(b, T)}%) ${B.noun}`;
+    const sh = dimShare(last, dim), shp = prev ? dimShare(prev, dim) : null;
+    if (shp != null && (a || b) && (prev[B.k] || last[B.k])) {
+      const d = sh - shp;
+      s1 += Math.abs(d) < 0.5 ? `; la participación de ${B.short} se mantuvo estable` : `; la participación de ${B.short} ${d > 0 ? 'subió' : 'bajó'} <b>${fmt1(Math.abs(d))} puntos</b> frente al corte anterior`;
+      const shs = s.map((r) => dimShare(r, dim)).filter((v) => v != null);
+      if (shs.length >= 3 && b) {
+        if (sh === Math.max(...shs)) s1 += ' y es la más alta de la serie';
+        else if (sh === Math.min(...shs)) s1 += ' y es la más baja de la serie';
+      }
+    }
+    out.push(s1 + '.');
+    // 2. Variación por componente
+    if (prev) {
+      const dA = a - (prev[A.k] || 0), dB = b - (prev[B.k] || 0), d = dA + dB;
+      let s2 = `Frente al corte anterior, ${A.short} ${changeTxt(a, prev[A.k] || 0)}`;
+      if (b || prev[B.k]) s2 += ` y ${B.short} ${changeTxt(b, prev[B.k] || 0)}`;
+      if (d && (b || prev[B.k])) {
+        const main = Math.abs(dA) >= Math.abs(dB) ? A : B, md = main === A ? dA : dB;
+        if (Math.sign(md) === Math.sign(d)) s2 += `. ${main.short} explica la mayor parte ${d > 0 ? 'del aumento' : 'de la baja'} de la cartera (${md > 0 ? '+' : '−'}${fmt(Math.abs(md))} de ${d > 0 ? '+' : '−'}${fmt(Math.abs(d))})`;
+      }
+      out.push(s2 + '.');
+    }
+    if (s.length >= 3 && first !== prev) {
+      const fa = first[A.k] || 0, fb = first[B.k] || 0;
+      out.push(`Desde el primer corte (${lab(first.fecha)}): ${A.short} ${fmt(fa)} → ${fmt(a)}${fb || b ? `, ${B.short} ${fmt(fb)} → ${fmt(b)}` : ''}.`);
+    }
+    // 3. Sin analista por marco legal
+    if (dim.unassigned) {
+      const [UA, UB] = dim.unassigned;
+      const ua = last[UA.k] || 0, ub = last[UB.k] || 0;
+      if (!ua && !ub) out.push('Todas las solicitudes tienen analista técnico asignado, en ambos marcos legales.');
+      else {
+        const pa = pct(ua, a), pb = pct(ub, b);
+        let s3 = `Sin analista asignado: <b>${fmt(ua)}</b> de Ley 20.283${a ? ` (${pa}% de esa cartera)` : ''} y <b>${fmt(ub)}</b> de DL 701${b ? ` (${pb}%)` : ''}`;
+        if (a && b && Math.abs(pa - pb) >= 5) s3 += `; la falta de asignación pesa más en <b>${pa > pb ? 'Ley 20.283' : 'DL 701'}</b>`;
+        out.push(s3 + '.');
+      }
+    }
+    // 4. Concentración regional (solo nacional)
+    if (nat) {
+      for (const L of dim.layers) {
+        const tot = last[L.k] || 0;
+        if (!tot) continue;
+        const top = DB.regions.map((rg) => { const r = rg.series.find((x) => x.fecha === last.fecha); return { rg, v: r ? r[L.k] || 0 : 0 }; })
+          .filter((x) => x.v > 0).sort((x, y) => y.v - x.v).slice(0, 3);
+        const sum = top.reduce((acc, x) => acc + x.v, 0);
+        out.push(`${L.short} se concentra en ${top.map((x) => `<b>${esc(x.rg.region)}</b> (${fmt(x.v)})`).join(', ')}: ${pct(sum, tot)}% del total nacional.`);
+      }
+    }
+    return out;
+  }
+
+  function dimKpis(series, dim) {
+    const [A, B] = dim.layers;
+    const row = h('section', 'kpis');
+    const tiles = [
+      kpiTile(A.label, A.c, series, A.k),
+      kpiTile(B.label, B.c, series, B.k),
+      kpiTile(`Participación ${B.short}`, B.c, series, null, { fn: (r) => dimShare(r, dim), dec: true, unit: '%', neutral: true })
+    ];
+    if (dim.unassigned) for (const U of dim.unassigned) tiles.push(kpiTile(`Sin analista · ${U.label}`, 'var(--e-sin)', series, U.k));
+    else { tiles.push(kpiTile('Total en evaluación', 'var(--brand-2)', series, null, { fn: (r) => dimTot(r, dim) })); row.classList.add('k4'); }
+    row.append(...tiles);
+    return row;
+  }
+
+  // Barras horizontales por región, apiladas por componente (último corte)
+  function regionComposition(container, regions, dim) {
+    container.innerHTML = '';
+    const [, B] = dim.layers;
+    const items = regions.map((rg) => { const last = rg.series[rg.series.length - 1]; return { rg, last, t: dimTot(last, dim) }; })
+      .filter((x) => x.t > 0).sort((a, b) => b.t - a.t);
+    if (!items.length) { container.innerHTML = '<p class="empty-note">Sin datos en el último corte.</p>'; return; }
+    const rowH = 18, gap = 6, lw = 118;
+    const H = items.length * (rowH + gap);
+    const { svg, W } = svgBox(container, H);
+    svg.setAttribute('aria-label', `Solicitudes por ${dim.lower} y región en el último corte`);
+    const max = Math.max(1, ...items.map((i) => i.t));
+    const w = W - lw - 118;
+    items.forEach((it, i) => {
+      const yy = i * (rowH + gap);
+      const g = el('g', { style: 'cursor:pointer' }, svg);
+      const t = el('text', { x: lw - 8, y: yy + rowH / 2 + 4, 'text-anchor': 'end', 'font-size': 12.5, fill: 'var(--ink)' }, g); t.textContent = it.rg.region;
+      const gb = el('g', { class: 'gx', style: `animation-delay:${i * 35}ms` }, g);
+      let acc = 0;
+      for (const L of dim.layers) {
+        const v = it.last[L.k] || 0; if (!v) continue;
+        el('rect', { x: lw + (w * acc) / max, y: yy, width: Math.max(1, (w * v) / max - 1), height: rowH, rx: 3, fill: L.c }, gb);
+        acc += v;
+      }
+      const vt = el('text', { x: lw + (w * acc) / max + 6, y: yy + rowH / 2 + 4, class: 'vlabel' }, g); vt.textContent = fmt(acc);
+      const p = pct(it.last[B.k] || 0, it.t);
+      const pt = el('text', { x: W - 4, y: yy + rowH / 2 + 4, 'text-anchor': 'end', 'font-size': 12, 'font-weight': 650, fill: p ? 'var(--ink)' : 'var(--muted)' }, g);
+      pt.textContent = `${p}% ${B.short}`;
+      const hit = el('rect', { x: 0, y: yy - 2, width: W, height: rowH + 4, fill: 'transparent' }, g);
+      bindTip(hit, () => [it.rg.region, [...dim.layers.map((L) => [L.c, L.label, `${fmt(it.last[L.k] || 0)} (${pct(it.last[L.k] || 0, it.t)}%)`]), [null, 'Total', fmt(it.t)]]]);
+      hit.addEventListener('click', () => goToRegion(it.rg.region));
+    });
+  }
+
+  // Tabla de calor: participación del segundo componente, región × corte
+  function heatShare(container, regions, cuts, dim) {
+    const show = cuts.slice(-8);
+    const [A, B] = dim.layers;
+    const tbl = h('table', 'heat');
+    const thead = h('thead'); const tr0 = h('tr');
+    tr0.appendChild(h('th', null, 'Región'));
+    for (const f of show) tr0.appendChild(h('th', null, esc(lab(f))));
+    tr0.appendChild(h('th', null, 'Δ pts'));
+    thead.appendChild(tr0); tbl.appendChild(thead);
+    const tb = h('tbody');
+    for (const rg of regions) {
+      if (isEmptyRegion(rg)) continue;
+      const tr = h('tr');
+      const td0 = h('td', 'reg', esc(rg.region));
+      td0.addEventListener('click', () => goToRegion(rg.region));
+      tr.appendChild(td0);
+      const byF = Object.fromEntries(rg.series.map((r) => [r.fecha, r]));
+      for (const f of show) {
+        const r = byF[f];
+        const v = r ? dimShare(r, dim) : null;
+        const td = h('td', null, v == null ? '·' : Math.round(v) + '%');
+        if (v != null && v > 0) {
+          const al = 0.08 + 0.72 * (v / 100);
+          td.style.background = `rgba(${dim.rgb},${al.toFixed(2)})`;
+          if (al > 0.45) td.style.color = '#fff';
+        }
+        if (r) bindTip(td, () => [`${rg.region} · ${labLong(f)}`, [[A.c, A.label, fmt(r[A.k] || 0)], [B.c, B.label, fmt(r[B.k] || 0)], [null, `Participación ${B.short}`, v == null ? '—' : fmt1(v) + '%']]]);
+        tr.appendChild(td);
+      }
+      const s = rg.series;
+      const a1 = s.length ? dimShare(s[s.length - 1], dim) : null, a0 = s.length > 1 ? dimShare(s[s.length - 2], dim) : null;
+      const d = a1 != null && a0 != null ? Math.round(a1 - a0) : null;
+      tr.appendChild(h('td', 'dlt flat', d == null ? '—' : (d > 0 ? '+' : d < 0 ? '−' : '±') + Math.abs(d)));
+      tb.appendChild(tr);
+    }
+    tbl.appendChild(tb);
+    container.innerHTML = '';
+    container.appendChild(tbl);
+  }
+
+  // Tabla de datos por corte
+  function dimTable(container, rows, dim) {
+    const [A, B] = dim.layers;
+    const show = rows.slice(-8);
+    const tbl = h('table', 'dtable');
+    tbl.innerHTML = `<thead><tr><th>Corte</th><th><i class="sw" style="--c:${A.c}"></i>${esc(A.short)}</th><th><i class="sw" style="--c:${B.c}"></i>${esc(B.short)}</th><th>Total</th><th>${esc(dim.shareLabel)}</th>${dim.unassigned ? '<th>Sin analista</th>' : ''}</tr></thead>`;
+    const tb = h('tbody');
+    show.forEach((r, i) => {
+      const sh = dimShare(r, dim);
+      const prev = i > 0 ? show[i - 1] : null;
+      const d = prev ? dimTot(r, dim) - dimTot(prev, dim) : null;
+      const ua = dim.unassigned ? dim.unassigned.reduce((acc, U) => acc + (r[U.k] || 0), 0) : null;
+      tb.appendChild(h('tr', null, `<td>${esc(lab(r.fecha))}</td><td>${fmt(r[A.k] || 0)}</td><td>${fmt(r[B.k] || 0)}</td>
+        <td><b>${fmt(dimTot(r, dim))}</b>${d ? ` <small class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '+' : '−'}${fmt(Math.abs(d))}</small>` : ''}</td>
+        <td>${sh == null ? '—' : fmt1(sh) + '%'}</td>${ua != null ? `<td>${fmt(ua)}</td>` : ''}`));
+    });
+    tbl.appendChild(tb);
+    container.innerHTML = '';
+    container.appendChild(tbl);
+  }
+
+  function dimDonut(container, s, dim) {
+    const last = s[s.length - 1], first = s[0], T = dimTot(last, dim);
+    container.style.display = 'flex'; container.style.alignItems = 'center'; container.style.gap = '14px'; container.style.flexWrap = 'wrap';
+    const dn = h('div'); container.appendChild(dn);
+    donut(dn, dim.layers.map((L) => ({ v: last[L.k] || 0, c: L.c, label: L.label })), { aria: `Composición por ${dim.lower}`, center: 'en evaluación' });
+    const B = dim.layers[1];
+    container.appendChild(h('div', 'muted', dim.layers.map((L) => `<div><i class="sw" style="--c:${L.c}"></i><b>${esc(L.label)}:</b> ${fmt(last[L.k] || 0)} (${pct(last[L.k] || 0, T)}%)</div>`).join('')
+      + (s.length > 1 && dimTot(first, dim) ? `<div style="margin-top:6px">En ${esc(lab(first.fecha))}: ${pct(first[B.k] || 0, dimTot(first, dim))}% ${esc(B.short)}</div>` : '')));
+  }
+
+  function renderDimRegion(rg, dim, stage) {
+    const s = rg.series, last = s[s.length - 1];
+    const st = status(s);
+    const slide = h('article', 'slide');
+    const idx = DB.regions.indexOf(rg) + 1;
+    slide.innerHTML = `<div class="slide-head"><div><div class="kicker">${esc(dim.title)} · Región ${idx} de ${DB.regions.length}</div><h2>${esc(rg.region)}</h2></div>
+      <div class="meta"><span class="status-pill ${st}">${STATUS_TXT[st]}</span><span>Último corte: ${esc(labLong(last.fecha))} · ${s.length} cortes analizados</span></div></div>`;
+    const syn = h('section', 'synth');
+    syn.innerHTML = `<h3>Síntesis por ${esc(dim.lower)}</h3><ul>${synthDim(s, dim, false).map((x) => `<li>${x}</li>`).join('')}</ul>`;
+    slide.appendChild(syn);
+    slide.appendChild(dimKpis(s, dim));
+
+    const g2 = h('section', 'grid2');
+    const c1 = card(`Cartera por ${dim.lower} en cada corte`, 'Cada columna es un corte; el color separa los componentes.');
+    c1.insertAdjacentHTML('beforeend', legend(dim.layers));
+    const c2 = card(`Participación de cada ${dim.lower === 'marco legal' ? 'marco legal' : 'tipo'}`, 'Proporción de la cartera en cada corte.');
+    c2.insertAdjacentHTML('beforeend', legend(dim.layers));
+    g2.append(c1, c2);
+    slide.appendChild(g2);
+
+    const g3 = h('section', dim.unassigned ? 'grid3 dim' : 'grid2 dim');
+    const c3 = card('Composición · último corte', null);
+    let c4 = null;
+    if (dim.unassigned) {
+      c4 = card('Sin analista asignado por marco legal', 'Solicitudes que aún no tienen analista técnico, en cada corte.');
+      c4.insertAdjacentHTML('beforeend', legend(dim.unassigned));
+    }
+    const c5 = card('Detalle por corte', 'Últimos cortes; el número pequeño es el cambio del total frente al corte anterior.');
+    g3.append(...[c3, c4, c5].filter(Boolean));
+    slide.appendChild(g3);
+
+    stage.replaceChildren(slide);
+    stackedColumns($('.chart', c1), s, dim.layers, { aria: `${rg.region}: solicitudes por ${dim.lower} en cada corte` });
+    stacked100($('.chart', c2), s.slice(-7), dim.layers, { aria: `${rg.region}: participación por ${dim.lower}` });
+    dimDonut($('.chart', c3), s, dim);
+    if (c4) stackedColumns($('.chart', c4), s, dim.unassigned, { aria: `${rg.region}: sin analista por marco legal`, height: 190 });
+    dimTable($('.chart', c5), s, dim);
+  }
+
+  function renderDimNational(dim, stage) {
+    const N = DB.national, last = N[N.length - 1];
+    const slide = h('article', 'slide');
+    slide.innerHTML = `<div class="slide-head"><div><div class="kicker">${esc(dim.title)} · Panorama nacional · ${DB.regions.length} regiones</div><h2>Chile</h2></div>
+      <div class="meta"><span>Último corte: ${esc(labLong(last.fecha))} · ${N.length} cortes analizados</span></div></div>`;
+    const syn = h('section', 'synth');
+    syn.innerHTML = `<h3>Síntesis nacional por ${esc(dim.lower)}</h3><ul>${synthDim(N, dim, true).map((x) => `<li>${x}</li>`).join('')}</ul>`;
+    slide.appendChild(syn);
+    slide.appendChild(dimKpis(N, dim));
+    const g = h('section', 'nat-grid');
+    const c1 = card(`Cartera por región y ${dim.lower} · último corte`, `A la derecha, la participación de ${esc(dim.layers[1].short)}. Haga clic para ir a la región.`);
+    c1.insertAdjacentHTML('beforeend', legend(dim.layers));
+    const c2 = card(`Participación de ${dim.layers[1].short} región por región`, 'Porcentaje de la cartera de cada región en cada corte. Más intenso = mayor participación.');
+    g.append(c1, c2);
+    slide.appendChild(g);
+    const g2 = h('section', 'grid2');
+    const c3 = card(`Cartera nacional por ${dim.lower}`, 'Suma de todas las regiones en cada corte.');
+    c3.insertAdjacentHTML('beforeend', legend(dim.layers));
+    const c4 = dim.unassigned
+      ? card('Sin analista asignado por marco legal', 'Suma nacional en cada corte.')
+      : card('Participación nacional por tipo', 'Proporción de la cartera nacional en cada corte.');
+    c4.insertAdjacentHTML('beforeend', legend(dim.unassigned || dim.layers));
+    g2.append(c3, c4);
+    slide.appendChild(g2);
+    stage.replaceChildren(slide);
+    regionComposition($('.chart', c1), DB.regions, dim);
+    heatShare($('.chart', c2), DB.regions, DB.cuts, dim);
+    stackedColumns($('.chart', c3), N, dim.layers, { aria: `Cartera nacional por ${dim.lower}` });
+    if (dim.unassigned) stackedColumns($('.chart', c4), N, dim.unassigned, { aria: 'Sin analista por marco legal, nacional' });
+    else stacked100($('.chart', c4), N.slice(-7), dim.layers, { aria: 'Participación nacional por tipo de solicitud' });
+  }
+
   /* ---------------- carrusel ---------------- */
   let slides = [], cur = 0, paused = false, hoverPause = false, elapsed = 0, lastTs = null;
 
@@ -628,11 +912,36 @@
     const stage = $('#stage');
     hideTip();
     const s = slides[cur];
-    if (s.type === 'nat') renderNational(stage);
+    const dim = DIMS[opts.view];
+    if (s.type === 'nat') dim ? renderDimNational(dim, stage) : renderNational(stage);
     else if (s.type === 'empty') renderEmpty(s.regs, stage);
-    else renderRegion(s.rg, stage);
+    else dim ? renderDimRegion(s.rg, dim, stage) : renderRegion(s.rg, stage);
     highlightRail();
-    if (location.hash !== '#' + encodeURIComponent(s.key)) history.replaceState(null, '', '#' + encodeURIComponent(s.key));
+    highlightTabs();
+    const hash = '#' + (dim ? opts.view + '/' : '') + encodeURIComponent(s.key);
+    if (location.hash !== hash) history.replaceState(null, '', hash);
+  }
+
+  function renderTabs() {
+    const nav = $('#viewTabs');
+    nav.innerHTML = '';
+    for (const v of VIEWS) {
+      const b = h('button', null, esc(v.label));
+      b.type = 'button';
+      b.setAttribute('role', 'tab');
+      b.dataset.view = v.id;
+      b.addEventListener('click', () => setView(v.id));
+      nav.appendChild(b);
+    }
+  }
+  function highlightTabs() {
+    for (const b of document.querySelectorAll('#viewTabs button')) b.setAttribute('aria-selected', b.dataset.view === opts.view ? 'true' : 'false');
+  }
+  function setView(v) {
+    if (!VIEWS.some((x) => x.id === v) || v === opts.view) return;
+    opts.view = v; saveOpts();
+    elapsed = 0;
+    render();
   }
 
   function go(i, manual) {
@@ -798,6 +1107,7 @@
       else if (e.key === 'ArrowLeft') go(cur - 1, true);
       else if (e.key === ' ') { e.preventDefault(); setPaused(!paused); }
       else if (e.key === 'f' || e.key === 'F') $('#btnFull').click();
+      else if (/^[1-9]$/.test(e.key) && VIEWS[+e.key - 1]) setView(VIEWS[+e.key - 1].id);
     });
 
     const fi = $('#fileInput');
@@ -833,9 +1143,14 @@
   buildDB();
   buildSlides();
   wire();
+  renderTabs();
   renderRail();
   $('#cutInfo').textContent = `${DB.cuts.length} cortes · último ${labLong(DB.cuts[DB.cuts.length - 1])}`;
-  const hashKey = decodeURIComponent(location.hash.slice(1));
+  let hashKey = location.hash.slice(1);
+  const hv = hashKey.match(/^(ley|tipo)\/(.*)$/);
+  if (hv) { opts.view = hv[1]; hashKey = hv[2]; } else if (hashKey) opts.view = 'gen';
+  if (!VIEWS.some((x) => x.id === opts.view)) opts.view = 'gen';
+  hashKey = decodeURIComponent(hashKey);
   const hi = slides.findIndex((s) => s.key === hashKey);
   cur = hi >= 0 ? hi : 0;
   render();
