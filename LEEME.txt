@@ -1,0 +1,25 @@
+MONITOR REGIONAL SAFF
+=====================
+
+Abrir: doble clic en index.html (funciona en Chrome, Edge o Firefox, sin instalar nada).
+Para pantalla de TV: botón de pantalla completa o tecla F.
+
+Qué muestra
+- Una lámina de Panorama nacional y una por región (de norte a sur), que rotan solas.
+- Cada lámina trae una síntesis automática de la evolución y gráficos de: cartera y estado de plazo,
+  etapa pendiente, marco legal, oficinas y dotación/carga por analista.
+- Pase el mouse sobre cualquier gráfico para ver el detalle (el carrusel se pausa mientras tanto).
+
+Agregar nuevos informes
+- Botón "Informes" y arrastre los PDF "Informe Regional — REGIÓN — AAAA-MM-DD.pdf" (varios a la vez).
+- Mantenga el nombre original del archivo: de ahí se toma la fecha de corte.
+- Leer los PDF requiere conexión a internet (se usa el lector pdf.js).
+- Los informes agregados se guardan en ese navegador. Para llevarlos a otro equipo:
+  "Exportar datos (.json)" y luego "Importar datos (.json)" en el otro equipo.
+
+Archivos
+- index.html        página
+- css/styles.css    estilos
+- js/app.js         carrusel, gráficos y síntesis
+- js/parser.js      lectura de los informes PDF
+- js/data.js        datos base (96 informes, cortes 25-jun a 09-dic-2026)
