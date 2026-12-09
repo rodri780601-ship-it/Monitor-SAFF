@@ -144,9 +144,9 @@
   // Columnas apiladas por corte
   function stackedColumns(container, rows, layers, opt = {}) {
     container.innerHTML = '';
-    const { svg, W, H } = svgBox(container, opt.height || 210);
+    const { svg, W, H } = svgBox(container, opt.height || 165);
     svg.setAttribute('aria-label', opt.aria || 'Gráfico de columnas apiladas');
-    const m = { t: 18, r: 8, b: 24, l: 38 };
+    const m = { t: 16, r: 8, b: 20, l: 38 };
     const tot = rows.map((r) => layers.reduce((a, L) => a + (r[L.k] || 0), 0));
     const max = niceMax(Math.max(1, ...tot));
     const y = (v) => H - m.b - ((H - m.t - m.b) * v) / max;
@@ -163,7 +163,7 @@
         acc += v;
       }
       const t = el('text', { x: cx, y: y(acc) - 5, 'text-anchor': 'middle', class: 'vlabel' }, svg); t.textContent = fmt(acc);
-      const lt = el('text', { x: cx, y: H - 7, 'text-anchor': 'middle' }, ax); lt.textContent = lab(r.fecha);
+      const lt = el('text', { x: cx, y: H - 5, 'text-anchor': 'middle' }, ax); lt.textContent = lab(r.fecha);
       const hit = el('rect', { x: cx - band / 2, y: m.t, width: band, height: H - m.t - m.b, fill: 'transparent' }, svg);
       bindTip(hit, () => [`Corte ${labLong(r.fecha)}`, [...layers.slice().reverse().map((L) => [L.c, L.label, fmt(r[L.k] || 0)]), [null, 'Total', fmt(acc)]]]);
     });
@@ -172,13 +172,13 @@
   // Barras 100% horizontales: una por corte
   function stacked100(container, rows, layers, opt = {}) {
     container.innerHTML = '';
-    const rowH = opt.rowH || 24;
-    const H = rows.length * (rowH + 6) + 10;
+    const rowH = opt.rowH || 18;
+    const H = rows.length * (rowH + 5) + 4;
     const { svg, W } = svgBox(container, H);
     svg.setAttribute('aria-label', opt.aria || 'Distribución porcentual por corte');
     const l = 50, r0 = 6, w = W - l - r0;
     rows.forEach((r, i) => {
-      const yy = 4 + i * (rowH + 6);
+      const yy = 2 + i * (rowH + 5);
       const t = el('text', { x: l - 8, y: yy + rowH / 2 + 4, 'text-anchor': 'end', class: 'ax' }, svg);
       t.textContent = lab(r.fecha); t.setAttribute('fill', 'var(--muted)'); t.setAttribute('font-size', '11.5');
       const total = layers.reduce((a, L) => a + (r[L.k] || 0), 0);
@@ -200,9 +200,9 @@
   // Dona
   function donut(container, parts, opt = {}) {
     container.innerHTML = '';
-    const size = opt.size || 150;
+    const size = opt.size || 120;
     const svg = el('svg', { viewBox: `0 0 ${size} ${size}`, width: size, height: size, role: 'img', 'aria-label': opt.aria || 'Gráfico de dona' }, container);
-    const R = size / 2 - 8, cx = size / 2, cy = size / 2, sw = 22;
+    const R = size / 2 - 4, cx = size / 2, cy = size / 2, sw = 14;
     const total = parts.reduce((a, p) => a + p.v, 0);
     el('circle', { cx, cy, r: R - sw / 2, fill: 'none', stroke: '#eef1ec', 'stroke-width': sw }, svg);
     let a0 = -Math.PI / 2;
@@ -218,8 +218,8 @@
       bindTip(path, () => [p.label, [[p.c, 'Solicitudes', `${fmt(p.v)} (${pct(p.v, total)}%)`]]]);
       a0 = a1;
     }
-    const t = el('text', { x: cx, y: cy + 2, 'text-anchor': 'middle', 'font-size': 24, 'font-weight': 750, fill: 'var(--ink)' }, svg); t.textContent = fmt(total);
-    const t2 = el('text', { x: cx, y: cy + 18, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--muted)' }, svg); t2.textContent = opt.center || 'solicitudes';
+    const t = el('text', { x: cx, y: cy + 2, 'text-anchor': 'middle', 'font-size': 21, 'font-weight': 750, fill: 'var(--ink)' }, svg); t.textContent = fmt(total);
+    const t2 = el('text', { x: cx, y: cy + 16, 'text-anchor': 'middle', 'font-size': 9.5, fill: 'var(--muted)' }, svg); t2.textContent = opt.center || 'solicitudes';
   }
 
   // Barras horizontales por oficina (apiladas por estado de plazo)
@@ -227,7 +227,7 @@
     container.innerHTML = '';
     if (!offices.length) { container.innerHTML = '<p class="empty-note">El informe no detalla oficinas para este corte.</p>'; return; }
     const list = offices.slice().sort((a, b) => b.en_evaluacion - a.en_evaluacion).slice(0, 8);
-    const rowH = 20, gap = 9;
+    const rowH = 16, gap = 6;
     const names = list.map((o) => titleCase(o.oficina));
     const H = list.length * (rowH + gap) + 4;
     const { svg, W } = svgBox(container, H);
@@ -267,9 +267,9 @@
   // Dotación: barras de carga por analista + líneas de analistas y abogados
   function staffChart(container, rows) {
     container.innerHTML = '';
-    const { svg, W, H } = svgBox(container, 190);
+    const { svg, W, H } = svgBox(container, 150);
     svg.setAttribute('aria-label', 'Carga por analista y dotación por corte');
-    const m = { t: 18, r: 8, b: 24, l: 34 };
+    const m = { t: 16, r: 8, b: 20, l: 34 };
     const vals = rows.flatMap((r) => [carga(r) || 0, r.analistas || 0, r.abogados || 0]);
     const max = niceMax(Math.max(1, ...vals));
     const y = (v) => H - m.b - ((H - m.t - m.b) * v) / max;
@@ -302,7 +302,7 @@
   // Sparkline
   function spark(container, values, color) {
     container.innerHTML = '';
-    const W = Math.max(80, container.clientWidth || 140), H = 34;
+    const W = Math.max(80, container.clientWidth || 140), H = 22;
     const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, width: '100%', height: H, preserveAspectRatio: 'none', 'aria-hidden': 'true' }, container);
     const vs = values.map((v) => (v == null ? 0 : v));
     const max = Math.max(1, ...vs), min = 0;
@@ -321,7 +321,7 @@
       const s = rg.series, last = s[s.length - 1], prev = s[s.length - 2];
       return { rg, last, prev, v: last ? last.en_evaluacion : 0, st: isEmptyRegion(rg) ? 'none' : status(s) };
     }).sort((a, b) => b.v - a.v);
-    const rowH = 18, gap = 6, lw = 118;
+    const rowH = 14, gap = 4, lw = 118;
     const H = items.length * (rowH + gap);
     const { svg, W } = svgBox(container, H);
     svg.setAttribute('aria-label', 'Solicitudes en evaluación por región en el último corte');
@@ -565,8 +565,8 @@
     stage.replaceChildren(slide);
     regionRanking($('.chart', c1), DB.regions);
     heatTable($('.chart', c2), DB.regions, DB.cuts);
-    stackedColumns($('.chart', c3), N, PLAZO, { aria: 'Cartera nacional por estado de plazo en cada corte' });
-    stacked100($('.chart', c4), N.slice(-7), ETAPAS.map((E) => ({ k: E.k, c: E.c, label: E.label })), { aria: 'Cartera nacional por etapa pendiente' });
+    stackedColumns($('.chart', c3), N, PLAZO, { aria: 'Cartera nacional por estado de plazo en cada corte', height: 140 });
+    stacked100($('.chart', c4), N.slice(-7), ETAPAS.map((E) => ({ k: E.k, c: E.c, label: E.label })), { aria: 'Cartera nacional por etapa pendiente', rowH: 15 });
   }
 
   function renderEmpty(regs, stage) {
@@ -700,7 +700,7 @@
     const items = regions.map((rg) => { const last = rg.series[rg.series.length - 1]; return { rg, last, t: dimTot(last, dim) }; })
       .filter((x) => x.t > 0).sort((a, b) => b.t - a.t);
     if (!items.length) { container.innerHTML = '<p class="empty-note">Sin datos en el último corte.</p>'; return; }
-    const rowH = 18, gap = 6, lw = 118;
+    const rowH = 14, gap = 4, lw = 118;
     const H = items.length * (rowH + gap);
     const { svg, W } = svgBox(container, H);
     svg.setAttribute('aria-label', `Solicitudes por ${dim.lower} y región en el último corte`);
@@ -834,7 +834,7 @@
     stackedColumns($('.chart', c1), s, dim.layers, { aria: `${rg.region}: solicitudes por ${dim.lower} en cada corte` });
     stacked100($('.chart', c2), s.slice(-7), dim.layers, { aria: `${rg.region}: participación por ${dim.lower}` });
     dimDonut($('.chart', c3), s, dim);
-    if (c4) stackedColumns($('.chart', c4), s, dim.unassigned, { aria: `${rg.region}: sin analista por marco legal`, height: 190 });
+    if (c4) stackedColumns($('.chart', c4), s, dim.unassigned, { aria: `${rg.region}: sin analista por marco legal`, height: 150 });
     dimTable($('.chart', c5), s, dim);
   }
 
@@ -865,9 +865,9 @@
     stage.replaceChildren(slide);
     regionComposition($('.chart', c1), DB.regions, dim);
     heatShare($('.chart', c2), DB.regions, DB.cuts, dim);
-    stackedColumns($('.chart', c3), N, dim.layers, { aria: `Cartera nacional por ${dim.lower}` });
-    if (dim.unassigned) stackedColumns($('.chart', c4), N, dim.unassigned, { aria: 'Sin analista por marco legal, nacional' });
-    else stacked100($('.chart', c4), N.slice(-7), dim.layers, { aria: 'Participación nacional por tipo de solicitud' });
+    stackedColumns($('.chart', c3), N, dim.layers, { aria: `Cartera nacional por ${dim.lower}`, height: 140 });
+    if (dim.unassigned) stackedColumns($('.chart', c4), N, dim.unassigned, { aria: 'Sin analista por marco legal, nacional', height: 140 });
+    else stacked100($('.chart', c4), N.slice(-7), dim.layers, { aria: 'Participación nacional por tipo de solicitud', rowH: 15 });
   }
 
   /* ---------------- carrusel ---------------- */
